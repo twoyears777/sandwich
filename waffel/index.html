@@ -54,7 +54,11 @@
 
   /* Kopfzeile */
   header{display:flex;align-items:center;gap:14px;padding:14px 20px;background:var(--ink);color:#fff;flex:none}
-  header h1{margin:0;font-size:25px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+  header h1{margin:0;font-size:25px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;min-width:0}
+  header h1 #titel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  header .stat{white-space:nowrap}
+  @media (max-width:900px){ header{gap:10px;padding:12px 14px} header h1{font-size:19px;gap:8px} header h1 .logo{width:30px;height:30px;font-size:17px}
+    header .stat{font-size:13px} header .stat b{font-size:19px} .hbtn{padding:9px 12px;font-size:15px} }
   header h1 .logo{width:34px;height:34px;border-radius:10px;background:var(--waffel);display:grid;place-items:center;font-size:20px}
   header .spacer{flex:1}
   header .stat{font-size:15px;opacity:.85;text-align:right;line-height:1.15}
@@ -169,10 +173,11 @@
   .safari div{flex:1} .safari b{display:block}
 
   /* Meldung oben */
-  .toast{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-220%);
+  .toast{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-12px);
+    opacity:0;visibility:hidden;pointer-events:none;transition:transform .2s ease,opacity .2s ease,visibility 0s linear .2s;
     background:var(--ink);color:#fff;border-radius:16px;padding:12px 12px 12px 18px;display:flex;gap:14px;align-items:center;
-    box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .25s ease;z-index:60;font-weight:650;max-width:92vw}
-  .toast.show{transform:translateX(-50%) translateY(0)}
+    box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:60;font-weight:650;max-width:92vw}
+  .toast.show{transform:translateX(-50%) translateY(0);opacity:1;visibility:visible;pointer-events:auto;transition:transform .2s ease,opacity .2s ease,visibility 0s}
   .toast button{background:rgba(255,255,255,.16);color:#fff;padding:9px 14px;border-radius:10px;font-weight:750}
 </style>
 </head>
@@ -180,9 +185,9 @@
 
 <!-- ======================= 3. BILDSCHIRM ======================= -->
 <header>
-  <h1><span class="logo">🧇</span>Waffelstand</h1>
+  <h1><span class="logo">🧇</span><span id="titel">Waffeln Weihnachtsmarkt 13.12.2026</span></h1>
   <div class="spacer"></div>
-  <div class="stat"><b id="statHeute">0</b>Waffeln heute</div>
+  <div class="stat"><b id="statHeute">0</b>Verkaufte Waffeln</div>
   <button class="hbtn" id="btnAuswertung">Auswertung</button>
   <button class="hbtn" id="btnEinstellungen">⚙︎</button>
 </header>
@@ -239,8 +244,9 @@
 'use strict';
 
 // ---------- 4.1 Grundeinstellungen ----------
-const VERSION = '1.1';
+const VERSION = '1.2';
 const SPEICHER_NAME = 'waffelstand-daten';
+const STANDARD_TITEL = 'Waffeln Weihnachtsmarkt 13.12.2026';
 const STANDARD_TOPPINGS = [
   { emoji:'❄️', name:'Puderzucker' },
   { emoji:'🧇', name:'Ohne' }
@@ -248,6 +254,10 @@ const STANDARD_TOPPINGS = [
 // Vorbelegung aus Version 1.0 – wird automatisch durch die neue ersetzt, wenn sie unverändert ist
 const ALTE_VORBELEGUNG = 'Puderzucker|Nutella|Apfelmus|Kirschen|Sahne|Kirschen & Sahne|Zimt & Zucker|Ohne';
 const CHANGELOG = [
+  { v:'1.2', d:'13.12.2026', items:[
+    'Titel „Waffeln Weihnachtsmarkt 13.12.2026“ (unter ⚙︎ änderbar), Zähler heißt „Verkaufte Waffeln“',
+    'Meldungen verschwinden wieder vollständig und hängen nicht mehr halb hinter der Kopfzeile'
+  ]},
   { v:'1.1', d:'13.12.2026', items:[
     'Vorbelegt sind nur noch Puderzucker und Ohne – weitere Toppings unter ⚙︎ selbst anlegen'
   ]},
@@ -274,7 +284,7 @@ function neuerZustand(){
     version: 1, letzterTag: tagVon(Date.now()), naechsteNr: 1,
     bestellungen: [],
     entwurf: { items: [], bezahlt: false },
-    einstellungen: { grundpreis: 0, toppings: STANDARD_TOPPINGS.map(t => ({ id: neueId(), emoji: t.emoji, name: t.name, aufpreis: 0 })) }
+    einstellungen: { titel: STANDARD_TITEL, grundpreis: 0, toppings: STANDARD_TOPPINGS.map(t => ({ id: neueId(), emoji: t.emoji, name: t.name, aufpreis: 0 })) }
   };
 }
 function aufbereiten(d){
@@ -296,6 +306,7 @@ function aufbereiten(d){
       ? { items: d.entwurf.items.filter(i => i && i.name).map(i => ({ name: String(i.name), emoji: i.emoji || '', preis: zahl(i.preis) })), bezahlt: !!d.entwurf.bezahlt }
       : n.entwurf,
     einstellungen: {
+      titel: typeof e.titel === 'string' && e.titel.trim() ? e.titel : STANDARD_TITEL,
       grundpreis: zahl(e.grundpreis),
       toppings: Array.isArray(e.toppings) && e.toppings.length && e.toppings.map(t => t && t.name).join('|') !== ALTE_VORBELEGUNG
         ? e.toppings.filter(t => t && t.name).map(t => ({ id: t.id || neueId(), emoji: t.emoji || '', name: String(t.name), aufpreis: zahl(t.aufpreis) }))
@@ -450,7 +461,8 @@ function listeZeichnen(){
   $('statHeute').textContent = heuteZahl;
 }
 
-function allesZeichnen(){ kachelnZeichnen(); entwurfZeichnen(); listeZeichnen(); }
+function titelZeichnen(){ $('titel').textContent = S.einstellungen.titel; document.title = S.einstellungen.titel; }
+function allesZeichnen(){ titelZeichnen(); kachelnZeichnen(); entwurfZeichnen(); listeZeichnen(); }
 
 // ---------- 4.7 Bedienung: Neue Bestellung ----------
 $('tiles').addEventListener('click', ev => {
@@ -658,6 +670,8 @@ async function textTeilen(){
 function einstellungenZeichnen(){
   const E = S.einstellungen;
   $('einstellungen').innerHTML = `
+    <h4>Titel</h4>
+    <div class="field"><input id="eTitel" style="width:100%" maxlength="60" value="${sicher(E.titel)}"></div>
     <h4>Preis</h4>
     <div class="field"><span>Grundpreis pro Waffel (€)</span><input id="ePreis" inputmode="decimal" value="${E.grundpreis ? String(E.grundpreis).replace('.', ',') : ''}" placeholder="leer = ohne Preise"></div>
     <h4>Toppings</h4>
@@ -678,6 +692,7 @@ function einstellungenZeichnen(){
 }
 $('einstellungen').addEventListener('input', ev => {
   const inp = ev.target;
+  if(inp.id === 'eTitel'){ if(inp.value.trim()){ S.einstellungen.titel = inp.value.trim(); speichern(); titelZeichnen(); } return; }
   if(inp.id === 'ePreis'){ S.einstellungen.grundpreis = zahl(inp.value); speichern(); kachelnZeichnen(); return; }
   const row = inp.closest('.trow'); if(!row || !inp.dataset.f) return;
   const t = S.einstellungen.toppings.find(x => x.id === row.dataset.id); if(!t) return;
