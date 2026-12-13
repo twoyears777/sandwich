@@ -239,19 +239,18 @@
 'use strict';
 
 // ---------- 4.1 Grundeinstellungen ----------
-const VERSION = '1.0';
+const VERSION = '1.1';
 const SPEICHER_NAME = 'waffelstand-daten';
 const STANDARD_TOPPINGS = [
   { emoji:'❄️', name:'Puderzucker' },
-  { emoji:'🍫', name:'Nutella' },
-  { emoji:'🍎', name:'Apfelmus' },
-  { emoji:'🍒', name:'Kirschen' },
-  { emoji:'🍦', name:'Sahne' },
-  { emoji:'🍒', name:'Kirschen & Sahne' },
-  { emoji:'🟤', name:'Zimt & Zucker' },
   { emoji:'🧇', name:'Ohne' }
 ];
+// Vorbelegung aus Version 1.0 – wird automatisch durch die neue ersetzt, wenn sie unverändert ist
+const ALTE_VORBELEGUNG = 'Puderzucker|Nutella|Apfelmus|Kirschen|Sahne|Kirschen & Sahne|Zimt & Zucker|Ohne';
 const CHANGELOG = [
+  { v:'1.1', d:'13.12.2026', items:[
+    'Vorbelegt sind nur noch Puderzucker und Ohne – weitere Toppings unter ⚙︎ selbst anlegen'
+  ]},
   { v:'1.0', d:'13.12.2026', items:[
     'Erste Version: Waffeln mit Topping erfassen, laufende Bestellungen mit Bezahlt Ja/Nein',
     'Warnung beim Abschließen unbezahlter Bestellungen',
@@ -298,7 +297,7 @@ function aufbereiten(d){
       : n.entwurf,
     einstellungen: {
       grundpreis: zahl(e.grundpreis),
-      toppings: Array.isArray(e.toppings) && e.toppings.length
+      toppings: Array.isArray(e.toppings) && e.toppings.length && e.toppings.map(t => t && t.name).join('|') !== ALTE_VORBELEGUNG
         ? e.toppings.filter(t => t && t.name).map(t => ({ id: t.id || neueId(), emoji: t.emoji || '', name: String(t.name), aufpreis: zahl(t.aufpreis) }))
         : n.einstellungen.toppings
     }
