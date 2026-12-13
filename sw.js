@@ -46,7 +46,8 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    // Nur eigene alte Speicher aufräumen – andere Apps auf derselben Adresse (z. B. Sandwich/Waffel) nicht anfassen
+    for (const k of await caches.keys()) if (k !== CACHE && k.startsWith(CACHE)) await caches.delete(k);
     await self.clients.claim();
   })());
 });

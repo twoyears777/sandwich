@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<!--
+  ============================================================
+  WAFFELSTAND
+  Kassen-App für den Waffelverkauf (z. B. Weihnachtsmarkt).
+  Läuft komplett offline auf dem iPad, alle Daten bleiben auf dem Gerät.
+
+  Aufbau dieser Datei:
+    1. Kopf (Name, Icon, Offline-Einstellungen)
+    2. Aussehen (CSS) – Farben ganz oben bei ":root"
+    3. Bildschirm-Aufbau (HTML)
+    4. Programm (JavaScript)
+
+  Kleine Änderungen selbst machen:
+    - Farben:             Abschnitt 2, ":root"
+    - Standard-Toppings:  Abschnitt 4.1, "STANDARD_TOPPINGS"
+    - Versionsverlauf:    Abschnitt 4.1, "CHANGELOG"
+
+  Hinweis: Liegt im Unterordner der Sandwich-App. Deren Offline-Speicher erkennt
+  Seiten an der Kennung youmember-sandwich-app – dieser Kommentar sorgt dafür,
+  dass sie diese Seite beim allerersten Aufruf nicht mit der Sandwich-App verwechselt.
+  ============================================================
+-->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Waffelstand">
+<meta name="theme-color" content="#2b1d14">
+<!-- Erkennungszeichen für den Offline-Speicher (sw.js). Nicht entfernen! -->
+<meta name="app-kennung" content="waffelstand-app">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Waffelstand</title>
+
+<!-- ======================= 2. AUSSEHEN ======================= -->
+<style>
+  :root{
+    --bg:#f6efe4; --card:#fffaf2; --ink:#2b1d14; --muted:#8a7464; --line:#eadcc8;
+    --waffel:#e0a03a; --waffel-dark:#b8741c; --ok:#2f8f4e; --warn:#c8372d; --soft:#fbf4e8;
+    --radius:18px; --shadow:0 1px 2px rgba(43,29,20,.06),0 6px 18px rgba(43,29,20,.07);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Rounded","Segoe UI",Roboto,sans-serif;font-size:17px}
+  body{-webkit-user-select:none;user-select:none;overscroll-behavior:none;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+  input{font:inherit;-webkit-user-select:text;user-select:text}
+
+  /* Kopfzeile */
+  header{display:flex;align-items:center;gap:14px;padding:14px 20px;background:var(--ink);color:#fff;flex:none}
+  header h1{margin:0;font-size:25px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+  header h1 .logo{width:34px;height:34px;border-radius:10px;background:var(--waffel);display:grid;place-items:center;font-size:20px}
+  header .spacer{flex:1}
+  header .stat{font-size:15px;opacity:.85;text-align:right;line-height:1.15}
+  header .stat b{font-size:22px;display:block;opacity:1}
+  .hbtn{background:rgba(255,255,255,.12);color:#fff;padding:10px 16px;border-radius:12px;font-weight:650;font-size:16px}
+  .hbtn:active{background:rgba(255,255,255,.22)}
+
+  /* Hauptbereich */
+  main{flex:1;min-height:0;display:grid;grid-template-columns:1.35fr 1fr;gap:16px;padding:16px}
+  @media (orientation:portrait),(max-width:820px){ main{grid-template-columns:1fr;grid-template-rows:auto minmax(260px,1fr)} }
+  .col{display:flex;flex-direction:column;min-height:0}
+  .col h2{font-size:14px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:2px 6px 10px;font-weight:750;display:flex;justify-content:space-between;align-items:center}
+
+  /* Topping-Kacheln */
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;overflow-y:auto;padding:2px 2px 6px;min-height:0}
+  .tile{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 12px;min-height:128px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:transform .08s ease, background .15s}
+  .tile:active{transform:scale(.96);background:#fff3df}
+  .tile .em{font-size:36px;line-height:1}
+  .tile .tn{font-weight:750;font-size:18px;text-align:center;line-height:1.15}
+  .tile .tp{font-size:13px;color:var(--muted)}
+  .tile.flash{background:#ffe7bd}
+
+  /* Neue Bestellung */
+  .draft{margin-top:14px;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;flex:none}
+  .draft .top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .draft .top .t{font-weight:800;font-size:18px;flex:1}
+  .draft .sum{font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;min-height:44px;align-items:center}
+  .chip{background:var(--soft);border:1.5px solid var(--line);border-radius:999px;padding:7px 8px 7px 14px;display:flex;align-items:center;gap:8px;font-weight:650}
+  .chip .x{width:28px;height:28px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:15px;font-weight:800}
+  .chip .x:active{background:#dcc8ab}
+  .hint{color:var(--muted);font-size:15px}
+  .draft .bottom{display:flex;gap:10px;margin-top:12px;align-items:stretch}
+
+  .btn{padding:14px 18px;border-radius:14px;font-weight:750;background:#efe4d3;font-size:17px}
+  .btn:active{filter:brightness(.94)}
+  .btn.main{background:var(--waffel);color:var(--ink);flex:1;font-size:19px}
+  .btn.ok{background:var(--ok);color:#fff}
+  .btn.warn{background:var(--warn);color:#fff}
+  .btn.ghost{background:transparent;border:1.5px solid var(--line)}
+  .btn:disabled{opacity:.35;pointer-events:none}
+
+  /* Bezahlt-Schalter */
+  .pay{border-radius:14px;padding:12px 14px;font-weight:800;font-size:16px;white-space:nowrap;border:2px solid transparent;min-width:150px}
+  .pay.no{background:#fdecea;color:var(--warn);border-color:#f5c6c1}
+  .pay.yes{background:#e6f4ea;color:var(--ok);border-color:#b9e0c4}
+
+  /* Laufende Bestellungen */
+  .list{overflow-y:auto;min-height:0;flex:1;padding:2px 2px 30px}
+  .order{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;margin-bottom:12px;border-left:6px solid var(--warn)}
+  .order.paid{border-left-color:var(--ok)}
+  .order .row{display:flex;align-items:center;gap:10px}
+  .nr{background:var(--ink);color:#fff;border-radius:10px;padding:4px 10px;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums}
+  .order .time{color:var(--muted);font-size:14px;flex:1}
+  .order .items{font-size:18px;font-weight:650;margin:10px 0 12px;line-height:1.35}
+  .order .price{font-weight:800;font-variant-numeric:tabular-nums}
+  .order .acts{display:flex;gap:8px;flex-wrap:wrap}
+  .order .acts .btn{padding:12px 14px}
+  .order .acts .done{flex:1}
+  .more{width:44px;height:44px;border-radius:12px;background:var(--soft);font-size:20px;font-weight:800}
+  .empty{color:var(--muted);text-align:center;padding:36px 12px;font-size:16px}
+  .closedhead{margin:18px 6px 8px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:750}
+  .closed{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.55);margin-bottom:6px;font-size:15px}
+  .closed .nr{font-size:14px;padding:2px 8px;background:var(--muted)}
+  .closed .it{flex:1;color:#5b4a3d}
+  .closed .tag{font-size:12px;font-weight:800;padding:3px 8px;border-radius:8px}
+  .tag.u{background:#fdecea;color:var(--warn)} .tag.s{background:#eee;color:#777}
+
+  /* Fenster (Dialoge) */
+  .backdrop{position:fixed;inset:0;background:rgba(43,29,20,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .backdrop.show{display:flex}
+  .sheet{background:var(--bg);border-radius:24px;max-width:760px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+  .sheet .sh{display:flex;align-items:center;gap:12px;padding:18px 20px 10px}
+  .sheet .sh h3{margin:0;font-size:24px;font-weight:800;flex:1}
+  .sheet .sb{overflow-y:auto;padding:6px 20px 22px}
+  .dialog{max-width:520px}
+  .dialog p{font-size:17px;line-height:1.45;margin:4px 0 18px}
+  .dialog .dbtns{display:flex;flex-direction:column;gap:10px}
+
+  /* Auswertung */
+  .kacheln{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:18px}
+  .kachel{background:var(--card);border-radius:16px;padding:14px;box-shadow:var(--shadow)}
+  .kachel b{display:block;font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+  .kachel span{color:var(--muted);font-size:14px}
+  .bars{background:var(--card);border-radius:16px;padding:12px 14px;box-shadow:var(--shadow);margin-bottom:18px}
+  .bar{display:grid;grid-template-columns:150px 1fr 48px;gap:10px;align-items:center;padding:6px 0}
+  .bar .l{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar .b{height:16px;border-radius:8px;background:var(--soft);overflow:hidden}
+  .bar .b i{display:block;height:100%;background:var(--waffel);border-radius:8px}
+  .bar .n{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+  h4{margin:4px 2px 10px;font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  .seg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+  .seg button{padding:9px 14px;border-radius:999px;background:var(--card);border:1.5px solid var(--line);font-weight:650;font-size:15px}
+  .seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .rowbtns{display:flex;gap:10px;flex-wrap:wrap}
+
+  /* Einstellungen */
+  .trow{display:grid;grid-template-columns:64px 1fr 110px 48px;gap:8px;align-items:center;margin-bottom:8px}
+  .trow input{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:17px}
+  .trow input.em{text-align:center;font-size:22px;padding:7px}
+  .trow .del{height:46px;border-radius:12px;background:#fdecea;color:var(--warn);font-weight:800;font-size:18px}
+  .field{display:flex;align-items:center;gap:12px;margin:8px 0 18px}
+  .field input{width:120px;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:17px}
+  .small{font-size:14px;color:var(--muted);line-height:1.4}
+  .changelog h5{margin:12px 0 4px;font-size:15px}
+  .changelog ul{margin:0;padding-left:20px;font-size:14px;color:#5b4a3d}
+
+  /* Hinweis, wenn in Safari statt als App geöffnet */
+  .safari{display:none;background:#fff4d6;border-bottom:2px solid var(--waffel);color:#5a3b10;padding:12px 18px;gap:14px;align-items:center;font-size:16px;flex:none}
+  .safari.show{display:flex}
+  .safari div{flex:1} .safari b{display:block}
+
+  /* Meldung oben */
+  .toast{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-220%);
+    background:var(--ink);color:#fff;border-radius:16px;padding:12px 12px 12px 18px;display:flex;gap:14px;align-items:center;
+    box-shadow:0 10px 30px rgba(0,0,0,.25);transition:transform .25s ease;z-index:60;font-weight:650;max-width:92vw}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .toast button{background:rgba(255,255,255,.16);color:#fff;padding:9px 14px;border-radius:10px;font-weight:750}
+</style>
+</head>
+<body>
+
+<!-- ======================= 3. BILDSCHIRM ======================= -->
+<header>
+  <h1><span class="logo">🧇</span>Waffelstand</h1>
+  <div class="spacer"></div>
+  <div class="stat"><b id="statHeute">0</b>Waffeln heute</div>
+  <button class="hbtn" id="btnAuswertung">Auswertung</button>
+  <button class="hbtn" id="btnEinstellungen">⚙︎</button>
+</header>
+
+<div class="safari" id="safariWarnung">
+  <div><b>Die App ist in Safari geöffnet.</b>Für den Verkauf einmal über „Teilen → Zum Home-Bildschirm“ als App speichern und nur noch über das Icon öffnen – Safari und App speichern getrennt.</div>
+  <button class="btn" id="safariWeiter">Ausblenden</button>
+</div>
+
+<main>
+  <section class="col">
+    <h2><span>Waffel antippen</span><span id="hintPreis"></span></h2>
+    <div class="tiles" id="tiles"></div>
+    <div class="draft">
+      <div class="top">
+        <div class="t">Neue Bestellung</div>
+        <div class="sum" id="draftSum"></div>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="bottom">
+        <button class="pay no" id="draftPay">✗ Nicht bezahlt</button>
+        <button class="btn ghost" id="draftClear">Leeren</button>
+        <button class="btn main" id="draftGo">Bestellung aufnehmen</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2><span>Laufende Bestellungen</span><span id="offenZahl"></span></h2>
+    <div class="list" id="list"></div>
+  </section>
+</main>
+
+<div class="backdrop" id="bdAuswertung"><div class="sheet">
+  <div class="sh"><h3>Auswertung</h3><button class="btn" data-close>Schließen</button></div>
+  <div class="sb" id="auswertung"></div>
+</div></div>
+
+<div class="backdrop" id="bdEinstellungen"><div class="sheet">
+  <div class="sh"><h3>Einstellungen</h3><button class="btn" data-close>Fertig</button></div>
+  <div class="sb" id="einstellungen"></div>
+</div></div>
+
+<div class="backdrop" id="bdFrage"><div class="sheet dialog">
+  <div class="sh"><h3 id="frageTitel"></h3></div>
+  <div class="sb"><p id="frageText"></p><div class="dbtns" id="frageKnoepfe"></div></div>
+</div></div>
+
+<div class="toast" id="toast"><span id="toastText"></span><button id="toastBtn">Rückgängig</button></div>
+
+<!-- ======================= 4. PROGRAMM ======================= -->
+<script>
+(() => {
+'use strict';
+
+// ---------- 4.1 Grundeinstellungen ----------
+const VERSION = '1.0';
+const SPEICHER_NAME = 'waffelstand-daten';
+const STANDARD_TOPPINGS = [
+  { emoji:'❄️', name:'Puderzucker' },
+  { emoji:'🍫', name:'Nutella' },
+  { emoji:'🍎', name:'Apfelmus' },
+  { emoji:'🍒', name:'Kirschen' },
+  { emoji:'🍦', name:'Sahne' },
+  { emoji:'🍒', name:'Kirschen & Sahne' },
+  { emoji:'🟤', name:'Zimt & Zucker' },
+  { emoji:'🧇', name:'Ohne' }
+];
+const CHANGELOG = [
+  { v:'1.0', d:'13.12.2026', items:[
+    'Erste Version: Waffeln mit Topping erfassen, laufende Bestellungen mit Bezahlt Ja/Nein',
+    'Warnung beim Abschließen unbezahlter Bestellungen',
+    'Auswertung nach Topping und Uhrzeit, Export als CSV-Liste mit Zeitstempel'
+  ]}
+];
+
+const $ = id => document.getElementById(id);
+const sicher = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const tagVon = ts => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const uhr = ts => new Date(ts).toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' });
+const datumDE = tag => { const [y,m,d] = tag.split('-'); return `${d}.${m}.${y}`; };
+const euro = n => (Math.round(n * 100) / 100).toLocaleString('de-DE', { style:'currency', currency:'EUR' });
+const zahl = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0; };
+
+// ---------- 4.2 Speichern & Laden ----------
+let S;
+function neuerZustand(){
+  return {
+    version: 1, letzterTag: tagVon(Date.now()), naechsteNr: 1,
+    bestellungen: [],
+    entwurf: { items: [], bezahlt: false },
+    einstellungen: { grundpreis: 0, toppings: STANDARD_TOPPINGS.map(t => ({ id: neueId(), emoji: t.emoji, name: t.name, aufpreis: 0 })) }
+  };
+}
+function aufbereiten(d){
+  const n = neuerZustand();
+  if(!d || typeof d !== 'object') return n;
+  const e = d.einstellungen && typeof d.einstellungen === 'object' ? d.einstellungen : {};
+  return {
+    version: 1,
+    letzterTag: typeof d.letzterTag === 'string' ? d.letzterTag : n.letzterTag,
+    naechsteNr: Number.isInteger(d.naechsteNr) && d.naechsteNr > 0 ? d.naechsteNr : 1,
+    bestellungen: Array.isArray(d.bestellungen) ? d.bestellungen.filter(b => b && Array.isArray(b.items) && b.erstellt).map(b => ({
+      id: b.id || neueId(), nr: b.nr || 0, erstellt: b.erstellt,
+      items: b.items.filter(i => i && i.name).map(i => ({ name: String(i.name), emoji: i.emoji || '', preis: zahl(i.preis) })),
+      bezahlt: !!b.bezahlt, bezahltUm: b.bezahltUm || null,
+      status: ['offen','fertig','storniert'].includes(b.status) ? b.status : 'offen',
+      fertigUm: b.fertigUm || null
+    })) : [],
+    entwurf: d.entwurf && Array.isArray(d.entwurf.items)
+      ? { items: d.entwurf.items.filter(i => i && i.name).map(i => ({ name: String(i.name), emoji: i.emoji || '', preis: zahl(i.preis) })), bezahlt: !!d.entwurf.bezahlt }
+      : n.entwurf,
+    einstellungen: {
+      grundpreis: zahl(e.grundpreis),
+      toppings: Array.isArray(e.toppings) && e.toppings.length
+        ? e.toppings.filter(t => t && t.name).map(t => ({ id: t.id || neueId(), emoji: t.emoji || '', name: String(t.name), aufpreis: zahl(t.aufpreis) }))
+        : n.einstellungen.toppings
+    }
+  };
+}
+function laden(){
+  let roh = null;
+  try { roh = localStorage.getItem(SPEICHER_NAME); } catch(e) {}
+  if(!roh) return neuerZustand();
+  try { return aufbereiten(JSON.parse(roh)); }
+  catch(e){
+    try { localStorage.setItem(SPEICHER_NAME + '-defekt-' + Date.now(), roh); } catch(_) {}
+    return neuerZustand();
+  }
+}
+let speicherWarnungGezeigt = false;
+function speichern(){
+  try { localStorage.setItem(SPEICHER_NAME, JSON.stringify(S)); speicherWarnungGezeigt = false; }
+  catch(e){
+    if(!speicherWarnungGezeigt){ speicherWarnungGezeigt = true; meldung('⚠️ Speichern fehlgeschlagen – bitte Auswertung exportieren!'); }
+  }
+}
+// Neuer Tag → Bestellnummern wieder bei 1 beginnen
+function tagPruefen(){
+  const heute = tagVon(Date.now());
+  if(S.letzterTag !== heute){
+    const nochOffen = S.bestellungen.some(b => b.status === 'offen');
+    if(!nochOffen) S.naechsteNr = 1;
+    S.letzterTag = heute;
+    speichern();
+  }
+}
+
+// ---------- 4.3 Hilfen ----------
+function preisFuer(t){ return zahl(S.einstellungen.grundpreis) + zahl(t.aufpreis); }
+function summe(items){ return items.reduce((a, i) => a + zahl(i.preis), 0); }
+function mitPreisen(){ return S.einstellungen.grundpreis > 0 || S.einstellungen.toppings.some(t => t.aufpreis > 0); }
+function gruppiert(items){
+  const m = new Map();
+  for(const i of items){ const k = i.name; m.set(k, { name: i.name, emoji: i.emoji, n: (m.get(k)?.n || 0) + 1 }); }
+  return [...m.values()];
+}
+function itemsText(items){
+  return gruppiert(items).map(g => `${g.n}× ${sicher(g.name)}`).join(', ');
+}
+function vorMinuten(ts){
+  const m = Math.floor((Date.now() - ts) / 60000);
+  return m < 1 ? 'gerade eben' : `vor ${m} Min.`;
+}
+
+// Doppeltipp-Schutz für wichtige Knöpfe
+const sperren = {};
+function gesperrt(ms = 350, art = 'allg'){ const j = Date.now(); if(j < (sperren[art] || 0)) return true; sperren[art] = j + ms; return false; }
+
+// ---------- 4.4 Meldung mit Rückgängig ----------
+let toastTimer = null, toastAktion = null;
+function meldung(text, rueckgaengig){
+  $('toastText').textContent = text;
+  toastAktion = rueckgaengig || null;
+  $('toastBtn').style.display = rueckgaengig ? '' : 'none';
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').classList.remove('show'); toastAktion = null; }, rueckgaengig ? 6000 : 3500);
+}
+$('toastBtn').addEventListener('click', () => {
+  const a = toastAktion; toastAktion = null;
+  $('toast').classList.remove('show'); clearTimeout(toastTimer);
+  if(a) a();
+});
+
+// ---------- 4.5 Fragen-Fenster ----------
+let frageAntwort = null;
+function frage(titel, text, knoepfe){
+  return new Promise(resolve => {
+    if(frageAntwort) frageAntwort(null);
+    frageAntwort = resolve;
+    $('frageTitel').textContent = titel;
+    $('frageText').textContent = text;
+    $('frageKnoepfe').innerHTML = knoepfe.map((k, i) => `<button class="btn ${k.art || ''}" data-i="${i}">${sicher(k.text)}</button>`).join('');
+    $('bdFrage').classList.add('show');
+    $('frageKnoepfe').onclick = ev => {
+      const b = ev.target.closest('button'); if(!b) return;
+      const k = knoepfe[+b.dataset.i];
+      $('bdFrage').classList.remove('show');
+      const r = frageAntwort; frageAntwort = null;
+      if(r) r(k.wert);
+    };
+  });
+}
+
+// ---------- 4.6 Zeichnen ----------
+function kachelnZeichnen(){
+  const T = S.einstellungen.toppings;
+  const preise = mitPreisen();
+  $('tiles').innerHTML = T.length ? T.map(t => `
+    <button class="tile" data-id="${sicher(t.id)}">
+      <span class="em">${sicher(t.emoji || '🧇')}</span>
+      <span class="tn">${sicher(t.name)}</span>
+      ${preise ? `<span class="tp">${euro(preisFuer(t))}</span>` : ''}
+    </button>`).join('') : `<div class="empty">Keine Toppings – unter ⚙︎ welche anlegen.</div>`;
+  $('hintPreis').textContent = '';
+}
+
+function entwurfZeichnen(){
+  const E = S.entwurf;
+  $('chips').innerHTML = E.items.length
+    ? E.items.map((i, idx) => `<span class="chip">${sicher(i.emoji)} ${sicher(i.name)}<button class="x" data-idx="${idx}" aria-label="entfernen">✕</button></span>`).join('')
+    : `<span class="hint">Tippe oben auf ein Topping – jede Berührung ist eine Waffel.</span>`;
+  $('draftSum').textContent = E.items.length ? (mitPreisen() ? euro(summe(E.items)) : `${E.items.length} Waffel${E.items.length === 1 ? '' : 'n'}`) : '';
+  const p = $('draftPay');
+  p.className = 'pay ' + (E.bezahlt ? 'yes' : 'no');
+  p.textContent = E.bezahlt ? '✓ Bezahlt' : '✗ Nicht bezahlt';
+  $('draftGo').disabled = E.items.length === 0;
+  $('draftClear').disabled = E.items.length === 0;
+  $('draftGo').textContent = E.items.length ? `Bestellung aufnehmen (${E.items.length})` : 'Bestellung aufnehmen';
+}
+
+function listeZeichnen(){
+  const offen = S.bestellungen.filter(b => b.status === 'offen').sort((a, b) => a.erstellt - b.erstellt);
+  const heute = tagVon(Date.now());
+  const zu = S.bestellungen.filter(b => b.status !== 'offen' && tagVon(b.erstellt) === heute)
+    .sort((a, b) => (b.fertigUm || b.erstellt) - (a.fertigUm || a.erstellt)).slice(0, 15);
+  const preise = mitPreisen();
+  let h = offen.length ? offen.map(b => `
+    <div class="order ${b.bezahlt ? 'paid' : ''}">
+      <div class="row">
+        <span class="nr">#${b.nr}</span>
+        <span class="time">${uhr(b.erstellt)} · <span data-vor="${b.erstellt}">${vorMinuten(b.erstellt)}</span></span>
+        ${preise ? `<span class="price">${euro(summe(b.items))}</span>` : ''}
+        <button class="more" data-act="mehr" data-id="${b.id}">⋯</button>
+      </div>
+      <div class="items">${itemsText(b.items)}</div>
+      <div class="acts">
+        <button class="pay ${b.bezahlt ? 'yes' : 'no'}" data-act="pay" data-id="${b.id}">${b.bezahlt ? '✓ Bezahlt' : '✗ Nicht bezahlt'}</button>
+        <button class="btn ok done" data-act="fertig" data-id="${b.id}">Abschließen</button>
+      </div>
+    </div>`).join('') : `<div class="empty">Keine laufenden Bestellungen.</div>`;
+  if(zu.length){
+    h += `<div class="closedhead">Zuletzt abgeschlossen</div>` + zu.map(b => `
+      <div class="closed">
+        <span class="nr">#${b.nr}</span>
+        <span class="it">${itemsText(b.items)}</span>
+        ${b.status === 'storniert' ? '<span class="tag s">storniert</span>' : (!b.bezahlt ? '<span class="tag u">unbezahlt</span>' : '')}
+        <button class="btn ghost" style="padding:8px 12px;font-size:14px" data-act="oeffnen" data-id="${b.id}">Wieder öffnen</button>
+      </div>`).join('');
+  }
+  $('list').innerHTML = h;
+  $('offenZahl').textContent = offen.length ? `${offen.length} offen` : '';
+  const heuteZahl = S.bestellungen.filter(b => b.status !== 'storniert' && tagVon(b.erstellt) === heute).reduce((a, b) => a + b.items.length, 0);
+  $('statHeute').textContent = heuteZahl;
+}
+
+function allesZeichnen(){ kachelnZeichnen(); entwurfZeichnen(); listeZeichnen(); }
+
+// ---------- 4.7 Bedienung: Neue Bestellung ----------
+$('tiles').addEventListener('click', ev => {
+  const k = ev.target.closest('.tile'); if(!k) return;
+  if(gesperrt(120, 'kachel')) return;
+  const t = S.einstellungen.toppings.find(x => x.id === k.dataset.id); if(!t) return;
+  S.entwurf.items.push({ name: t.name, emoji: t.emoji, preis: preisFuer(t) });
+  speichern(); entwurfZeichnen();
+  k.classList.add('flash'); setTimeout(() => k.classList.remove('flash'), 180);
+});
+$('chips').addEventListener('click', ev => {
+  const x = ev.target.closest('.x'); if(!x) return;
+  const idx = +x.dataset.idx;
+  if(idx >= 0 && idx < S.entwurf.items.length){ S.entwurf.items.splice(idx, 1); speichern(); entwurfZeichnen(); }
+});
+$('draftPay').addEventListener('click', () => { if(gesperrt(250, 'entwurfPay')) return; S.entwurf.bezahlt = !S.entwurf.bezahlt; speichern(); entwurfZeichnen(); });
+$('draftClear').addEventListener('click', () => {
+  if(!S.entwurf.items.length) return;
+  const alt = JSON.parse(JSON.stringify(S.entwurf));
+  S.entwurf = { items: [], bezahlt: false }; speichern(); entwurfZeichnen();
+  meldung('Bestellung geleert', () => { S.entwurf = alt; speichern(); entwurfZeichnen(); });
+});
+$('draftGo').addEventListener('click', () => {
+  if(gesperrt(600, 'aufnehmen') || !S.entwurf.items.length) return;
+  tagPruefen();
+  const jetzt = Date.now();
+  const b = { id: neueId(), nr: S.naechsteNr++, erstellt: jetzt, items: S.entwurf.items.slice(),
+    bezahlt: S.entwurf.bezahlt, bezahltUm: S.entwurf.bezahlt ? jetzt : null, status: 'offen', fertigUm: null };
+  S.bestellungen.push(b);
+  S.entwurf = { items: [], bezahlt: false };
+  speichern(); entwurfZeichnen(); listeZeichnen();
+  meldung(`Bestellung #${b.nr} aufgenommen`, () => {
+    const i = S.bestellungen.findIndex(x => x.id === b.id);
+    if(i >= 0 && S.bestellungen[i].status === 'offen'){
+      S.bestellungen.splice(i, 1);
+      if(S.naechsteNr === b.nr + 1) S.naechsteNr = b.nr;
+      S.entwurf = { items: b.items.slice(), bezahlt: b.bezahlt };
+      speichern(); entwurfZeichnen(); listeZeichnen();
+    }
+  });
+});
+
+// ---------- 4.8 Bedienung: Laufende Bestellungen ----------
+function abschliessen(b, bezahltSetzen){
+  const vorher = { bezahlt: b.bezahlt, bezahltUm: b.bezahltUm };
+  if(bezahltSetzen && !b.bezahlt){ b.bezahlt = true; b.bezahltUm = Date.now(); }
+  b.status = 'fertig'; b.fertigUm = Date.now();
+  speichern(); listeZeichnen();
+  meldung(`#${b.nr} abgeschlossen`, () => {
+    b.status = 'offen'; b.fertigUm = null; b.bezahlt = vorher.bezahlt; b.bezahltUm = vorher.bezahltUm;
+    speichern(); listeZeichnen();
+  });
+}
+$('list').addEventListener('click', async ev => {
+  const btn = ev.target.closest('[data-act]'); if(!btn) return;
+  const b = S.bestellungen.find(x => x.id === btn.dataset.id); if(!b) return;
+  const act = btn.dataset.act;
+  if(act === 'pay'){
+    if(gesperrt(250, 'pay' + b.id)) return;
+    b.bezahlt = !b.bezahlt; b.bezahltUm = b.bezahlt ? Date.now() : null;
+    speichern(); listeZeichnen();
+  }
+  else if(act === 'fertig'){
+    if(gesperrt(400, 'fertig' + b.id) || b.status !== 'offen') return;
+    if(b.bezahlt){ abschliessen(b, false); return; }
+    const w = await frage(`#${b.nr} ist nicht bezahlt!`,
+      `Die Bestellung (${gruppiert(b.items).map(g => g.n + '× ' + g.name).join(', ')}) ist noch nicht als bezahlt markiert.`,
+      [ { text: 'Wurde bezahlt – abschließen', art: 'ok', wert: 'bezahlt' },
+        { text: 'Unbezahlt abschließen', art: 'warn', wert: 'unbezahlt' },
+        { text: 'Abbrechen', art: 'ghost', wert: null } ]);
+    if(!w || b.status !== 'offen') return;
+    abschliessen(b, w === 'bezahlt');
+  }
+  else if(act === 'mehr'){
+    const w = await frage(`Bestellung #${b.nr}`, `${gruppiert(b.items).map(g => g.n + '× ' + g.name).join(', ')} · aufgenommen um ${uhr(b.erstellt)}`,
+      [ { text: 'In „Neue Bestellung“ zurückholen und bearbeiten', wert: 'bearbeiten' },
+        { text: 'Bestellung stornieren', art: 'warn', wert: 'storno' },
+        { text: 'Abbrechen', art: 'ghost', wert: null } ]);
+    if(!w || b.status !== 'offen') return;
+    if(w === 'bearbeiten'){
+      if(S.entwurf.items.length){
+        const ok = await frage('Neue Bestellung ist nicht leer', 'Die Waffeln werden zur aktuellen „Neuen Bestellung“ dazugelegt.', [
+          { text: 'Ja, dazulegen', art: 'ok', wert: true }, { text: 'Abbrechen', art: 'ghost', wert: false } ]);
+        if(!ok || b.status !== 'offen') return;
+      }
+      S.entwurf.items.push(...b.items); S.entwurf.bezahlt = S.entwurf.bezahlt || b.bezahlt;
+      S.bestellungen = S.bestellungen.filter(x => x.id !== b.id);
+      speichern(); entwurfZeichnen(); listeZeichnen();
+      meldung(`#${b.nr} zum Bearbeiten zurückgeholt`);
+    }
+    if(w === 'storno'){
+      b.status = 'storniert'; b.fertigUm = Date.now(); speichern(); listeZeichnen();
+      meldung(`#${b.nr} storniert`, () => { b.status = 'offen'; b.fertigUm = null; speichern(); listeZeichnen(); });
+    }
+  }
+  else if(act === 'oeffnen'){
+    if(gesperrt(300, 'oeffnen' + b.id)) return;
+    b.status = 'offen'; b.fertigUm = null; speichern(); listeZeichnen();
+  }
+});
+
+// ---------- 4.9 Auswertung ----------
+let auswahlTag = null;
+function gueltige(){ return S.bestellungen.filter(b => b.status !== 'storniert'); }
+function auswertungZeichnen(){
+  const alle = gueltige();
+  const tage = [...new Set(alle.map(b => tagVon(b.erstellt)))].sort().reverse();
+  if(auswahlTag !== 'alle' && !tage.includes(auswahlTag)) auswahlTag = tage[0] || 'alle';
+  const B = auswahlTag === 'alle' ? alle : alle.filter(b => tagVon(b.erstellt) === auswahlTag);
+  const waffeln = B.flatMap(b => b.items.map(i => ({ ...i, zeit: b.erstellt, bezahlt: b.bezahlt })));
+  const umsatz = summe(waffeln);
+  const offenGeld = summe(B.filter(b => !b.bezahlt).flatMap(b => b.items));
+  const unbezahlt = B.filter(b => !b.bezahlt).length;
+
+  const proTopping = gruppiert(waffeln).sort((a, b) => b.n - a.n);
+  const maxT = Math.max(1, ...proTopping.map(g => g.n));
+  const proStunde = new Map();
+  for(const w of waffeln){
+    const d = new Date(w.zeit);
+    const k = String(d.getHours()).padStart(2, '0');
+    proStunde.set(k, (proStunde.get(k) || 0) + 1);
+  }
+  const stunden = [...proStunde.entries()].sort();
+  const maxS = Math.max(1, ...stunden.map(s => s[1]));
+
+  let h = '';
+  if(tage.length > 1 || tage.length === 0){
+    h += `<div class="seg">${tage.map(t => `<button data-tag="${t}" class="${t === auswahlTag ? 'on' : ''}">${datumDE(t)}</button>`).join('')}
+      <button data-tag="alle" class="${auswahlTag === 'alle' ? 'on' : ''}">Alle Tage</button></div>`;
+  } else {
+    h += `<div class="seg"><button class="on">${datumDE(tage[0])}</button></div>`;
+  }
+  h += `<div class="kacheln">
+    <div class="kachel"><b>${waffeln.length}</b><span>Waffeln</span></div>
+    <div class="kachel"><b>${B.length}</b><span>Bestellungen</span></div>
+    ${mitPreisen() || umsatz > 0 ? `<div class="kachel"><b>${euro(umsatz)}</b><span>Umsatz</span></div>` : ''}
+    <div class="kachel"><b>${unbezahlt}</b><span>unbezahlt${offenGeld > 0 ? ' (' + euro(offenGeld) + ')' : ''}</span></div>
+  </div>`;
+  h += `<h4>Nach Topping</h4><div class="bars">${proTopping.length ? proTopping.map(g => `
+    <div class="bar"><span class="l">${sicher(g.emoji)} ${sicher(g.name)}</span><span class="b"><i style="width:${(g.n / maxT * 100).toFixed(1)}%"></i></span><span class="n">${g.n}</span></div>`).join('')
+    : '<div class="empty">Noch keine Waffeln verkauft.</div>'}</div>`;
+  if(stunden.length){
+    h += `<h4>Nach Uhrzeit</h4><div class="bars">${stunden.map(([k, n]) => `
+      <div class="bar"><span class="l">${k}–${String((+k + 1) % 24).padStart(2, '0')} Uhr</span><span class="b"><i style="width:${(n / maxS * 100).toFixed(1)}%"></i></span><span class="n">${n}</span></div>`).join('')}</div>`;
+  }
+  h += `<h4>Export</h4><div class="rowbtns">
+      <button class="btn main" data-export="csv">Liste exportieren (CSV)</button>
+      <button class="btn" data-export="text">Zusammenfassung teilen</button>
+    </div>
+    <p class="small">Die Liste enthält jede Waffel mit Datum, Uhrzeit, Bestellnummer, Topping, Preis und ob bezahlt – öffnet sich in Excel oder Numbers. Stornierte Bestellungen stehen mit drin, sind aber markiert.</p>`;
+  $('auswertung').innerHTML = h;
+}
+$('auswertung').addEventListener('click', ev => {
+  const t = ev.target.closest('[data-tag]');
+  if(t){ auswahlTag = t.dataset.tag; auswertungZeichnen(); return; }
+  const e = ev.target.closest('[data-export]');
+  if(e){ if(gesperrt(800, 'export')) return; e.dataset.export === 'csv' ? csvExport() : textTeilen(); }
+});
+
+function csvFeld(v){ const s = String(v ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+async function csvExport(){
+  const B = (auswahlTag === 'alle' || !auswahlTag) ? S.bestellungen : S.bestellungen.filter(b => tagVon(b.erstellt) === auswahlTag);
+  const zeilen = [['Datum','Uhrzeit','Bestellung','Waffel Nr. in Bestellung','Topping','Preis','Bezahlt','Status','Abgeschlossen um']];
+  for(const b of [...B].sort((a, c) => a.erstellt - c.erstellt)){
+    b.items.forEach((i, idx) => zeilen.push([
+      datumDE(tagVon(b.erstellt)), new Date(b.erstellt).toLocaleTimeString('de-DE'), b.nr, idx + 1, i.name,
+      zahl(i.preis).toFixed(2).replace('.', ','), b.bezahlt ? 'ja' : 'nein',
+      b.status === 'fertig' ? 'abgeschlossen' : b.status === 'storniert' ? 'storniert' : 'offen',
+      b.fertigUm ? new Date(b.fertigUm).toLocaleTimeString('de-DE') : ''
+    ]));
+  }
+  const csv = '﻿' + zeilen.map(z => z.map(csvFeld).join(';')).join('\r\n');
+  const name = `Waffelverkauf-${auswahlTag && auswahlTag !== 'alle' ? auswahlTag : 'alle-Tage'}.csv`;
+  await dateiTeilen(csv, name, 'text/csv');
+}
+async function dateiTeilen(inhalt, name, typ){
+  try {
+    const datei = new File([inhalt], name, { type: typ });
+    if(navigator.canShare && navigator.canShare({ files: [datei] })){
+      await navigator.share({ files: [datei], title: name });
+      return;
+    }
+  } catch(e){ if(e && e.name === 'AbortError') return; }
+  try {
+    const url = URL.createObjectURL(new Blob([inhalt], { type: typ }));
+    const a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch(e){ meldung('Export hat nicht geklappt'); }
+}
+async function textTeilen(){
+  const alle = gueltige();
+  const B = auswahlTag === 'alle' ? alle : alle.filter(b => tagVon(b.erstellt) === auswahlTag);
+  const w = B.flatMap(b => b.items);
+  let t = `Waffelverkauf ${auswahlTag === 'alle' ? '(alle Tage)' : datumDE(auswahlTag)}\n${w.length} Waffeln in ${B.length} Bestellungen\n`;
+  if(summe(w) > 0) t += `Umsatz: ${euro(summe(w))}\n`;
+  t += '\n' + gruppiert(w).sort((a, b) => b.n - a.n).map(g => `${g.n}× ${g.name}`).join('\n');
+  try {
+    if(navigator.share){ await navigator.share({ title: 'Waffelverkauf', text: t }); return; }
+  } catch(e){ if(e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(t); meldung('Zusammenfassung kopiert'); } catch(e){ meldung('Teilen hat nicht geklappt'); }
+}
+
+// ---------- 4.10 Einstellungen ----------
+function einstellungenZeichnen(){
+  const E = S.einstellungen;
+  $('einstellungen').innerHTML = `
+    <h4>Preis</h4>
+    <div class="field"><span>Grundpreis pro Waffel (€)</span><input id="ePreis" inputmode="decimal" value="${E.grundpreis ? String(E.grundpreis).replace('.', ',') : ''}" placeholder="leer = ohne Preise"></div>
+    <h4>Toppings</h4>
+    <div class="trow small"><span>Symbol</span><span>Name</span><span>Aufpreis €</span><span></span></div>
+    <div id="tListe">${E.toppings.map(t => `
+      <div class="trow" data-id="${sicher(t.id)}">
+        <input class="em" data-f="emoji" value="${sicher(t.emoji)}" maxlength="4">
+        <input data-f="name" value="${sicher(t.name)}" maxlength="30">
+        <input data-f="aufpreis" inputmode="decimal" value="${t.aufpreis ? String(t.aufpreis).replace('.', ',') : ''}" placeholder="0">
+        <button class="del" data-del="${sicher(t.id)}">✕</button>
+      </div>`).join('')}</div>
+    <div class="rowbtns" style="margin:6px 0 22px"><button class="btn" id="tNeu">+ Topping hinzufügen</button></div>
+    <h4>Daten</h4>
+    <p class="small">Alle Verkäufe bleiben auf diesem iPad gespeichert, auch nach dem Schließen. Vor dem Löschen unbedingt unter „Auswertung“ die Liste exportieren.</p>
+    <div class="rowbtns" style="margin-bottom:22px"><button class="btn warn" id="allesLoeschen">Alle Verkäufe löschen</button></div>
+    <h4>Version ${VERSION}</h4>
+    <div class="changelog">${CHANGELOG.map(c => `<h5>Version ${sicher(c.v)} · ${sicher(c.d)}</h5><ul>${c.items.map(i => `<li>${sicher(i)}</li>`).join('')}</ul>`).join('')}</div>`;
+}
+$('einstellungen').addEventListener('input', ev => {
+  const inp = ev.target;
+  if(inp.id === 'ePreis'){ S.einstellungen.grundpreis = zahl(inp.value); speichern(); kachelnZeichnen(); return; }
+  const row = inp.closest('.trow'); if(!row || !inp.dataset.f) return;
+  const t = S.einstellungen.toppings.find(x => x.id === row.dataset.id); if(!t) return;
+  if(inp.dataset.f === 'aufpreis') t.aufpreis = zahl(inp.value);
+  else if(inp.dataset.f === 'name'){ if(inp.value.trim()) t.name = inp.value.trim(); }
+  else t.emoji = inp.value.trim();
+  speichern(); kachelnZeichnen();
+});
+$('einstellungen').addEventListener('click', async ev => {
+  const del = ev.target.closest('[data-del]');
+  if(del){
+    const t = S.einstellungen.toppings.find(x => x.id === del.dataset.del); if(!t) return;
+    const ok = await frage('Topping entfernen?', `„${t.name}“ verschwindet von den Kacheln. Bereits verkaufte Waffeln bleiben in der Auswertung.`,
+      [ { text: 'Entfernen', art: 'warn', wert: true }, { text: 'Abbrechen', art: 'ghost', wert: false } ]);
+    if(!ok) return;
+    S.einstellungen.toppings = S.einstellungen.toppings.filter(x => x.id !== t.id);
+    speichern(); einstellungenZeichnen(); kachelnZeichnen(); return;
+  }
+  if(ev.target.id === 'tNeu'){
+    S.einstellungen.toppings.push({ id: neueId(), emoji: '🧇', name: 'Neues Topping', aufpreis: 0 });
+    speichern(); einstellungenZeichnen(); kachelnZeichnen();
+    const inputs = $('tListe').querySelectorAll('input[data-f="name"]');
+    const letztes = inputs[inputs.length - 1]; if(letztes){ letztes.focus(); letztes.select(); }
+    return;
+  }
+  if(ev.target.id === 'allesLoeschen'){
+    const ok1 = await frage('Wirklich alle Verkäufe löschen?', 'Alle Bestellungen und die Auswertung werden gelöscht. Hast du die Liste exportiert?',
+      [ { text: 'Ja, alles löschen', art: 'warn', wert: true }, { text: 'Abbrechen', art: 'ghost', wert: false } ]);
+    if(!ok1) return;
+    const ok2 = await frage('Ganz sicher?', 'Das kann nicht rückgängig gemacht werden.',
+      [ { text: 'Endgültig löschen', art: 'warn', wert: true }, { text: 'Abbrechen', art: 'ghost', wert: false } ]);
+    if(!ok2) return;
+    try { localStorage.setItem(SPEICHER_NAME + '-sicherung-' + Date.now(), JSON.stringify(S)); } catch(_) {}
+    S.bestellungen = []; S.entwurf = { items: [], bezahlt: false }; S.naechsteNr = 1;
+    speichern(); allesZeichnen(); meldung('Alle Verkäufe gelöscht');
+  }
+});
+
+// ---------- 4.11 Fenster öffnen/schließen ----------
+function fensterAuf(id){ $('toast').classList.remove('show'); toastAktion = null; $(id).classList.add('show'); }
+function fensterZu(bd){ bd.classList.remove('show'); allesZeichnen(); }
+$('btnAuswertung').addEventListener('click', () => { auswahlTag = tagVon(Date.now()); auswertungZeichnen(); fensterAuf('bdAuswertung'); });
+$('btnEinstellungen').addEventListener('click', () => { einstellungenZeichnen(); fensterAuf('bdEinstellungen'); });
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => fensterZu(b.closest('.backdrop'))));
+['bdAuswertung','bdEinstellungen'].forEach(id => $(id).addEventListener('click', ev => { if(ev.target === $(id)) fensterZu($(id)); }));
+
+// Return-Taste schließt die Tastatur
+$('einstellungen').addEventListener('keydown', ev => { if(ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.target.blur(); });
+
+// Hinweis, wenn in Safari statt über das Home-Bildschirm-Icon geöffnet
+const alsAppGeoeffnet = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+const istTablet = /iPad|iPhone|Android|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+if(!alsAppGeoeffnet && istTablet) $('safariWarnung').classList.add('show');
+$('safariWeiter').addEventListener('click', () => $('safariWarnung').classList.remove('show'));
+
+// ---------- 4.12 Start ----------
+S = laden();
+tagPruefen();
+speichern();
+allesZeichnen();
+
+// "vor x Min." regelmäßig aktualisieren (ohne die Liste neu aufzubauen)
+setInterval(() => {
+  document.querySelectorAll('[data-vor]').forEach(el => { el.textContent = vorMinuten(+el.dataset.vor); });
+}, 20000);
+
+// Andere Tabs/Fenster mit derselben App: Daten neu laden
+window.addEventListener('storage', ev => { if(ev.key === SPEICHER_NAME){ S = laden(); allesZeichnen(); } });
+
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+}
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+let wachHalten = null;
+async function bildschirmAnlassen(){
+  try {
+    if('wakeLock' in navigator && document.visibilityState === 'visible' && !wachHalten){
+      wachHalten = await navigator.wakeLock.request('screen');
+      wachHalten.addEventListener('release', () => { wachHalten = null; });
+    }
+  } catch(e) {}
+}
+document.addEventListener('visibilitychange', bildschirmAnlassen);
+document.addEventListener('click', bildschirmAnlassen, { once: true });
+bildschirmAnlassen();
+
+})();
+</script>
+</body>
+</html>
