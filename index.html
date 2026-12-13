@@ -282,7 +282,7 @@
 
 /* ---------- 4.1 Grundeinstellungen & Versionsverlauf ---------- */
 
-const VERSION = '1.3.1';
+const VERSION = '1.3.2';
 const DATEN_VERSION = 2;                 // erhöhen, wenn sich das Speicherformat ändert (siehe 4.2 "aufbereiten")
 const SPEICHER_NAME = 'sandwich-theke-v1'; // NICHT ändern – sonst sind die gespeicherten Daten "weg"
 const MAX_ABENDE = 30;                   // so viele vergangene Abende werden aufgehoben
@@ -296,6 +296,9 @@ const STANDARD_EINSTELLUNGEN = {
 };
 
 const CHANGELOG = [
+  {v:'1.3.2', d:'13.12.2026', items:[
+    'Offline-Speicher lässt die Waffelstand-App (/waffel) komplett in Ruhe – vorher öffnete sich dort teils die Sandwich-App'
+  ]},
   {v:'1.3.1', d:'13.12.2026', items:[
     'Offline-Speicher räumt nur noch die eigenen Daten auf – verträgt sich mit der Waffelstand-App im Unterordner /waffel'
   ]},

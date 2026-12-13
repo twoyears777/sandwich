@@ -63,6 +63,8 @@ function mitZeitlimit(promise, ms) {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // Die Waffelstand-App im Unterordner /waffel/ hat ihren eigenen Offline-Speicher – hier nicht anfassen
+  if (new URL(req.url).pathname.includes('/waffel')) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const gespeichert = async () =>
